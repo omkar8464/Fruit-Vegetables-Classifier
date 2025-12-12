@@ -1,0 +1,119 @@
+from keras.models import Sequential 
+from keras.layers import Conv2D, MaxPooling2D, Activation, Dropout, Flatten, Dense
+from keras.preprocessing.image import ImageDataGenerator, img_to_array, load_img
+import matplotlib.pyplot as plt
+from glob import glob
+train_path = r"******your training path ******"
+test_path = r"*******your   test   path *******"
+
+img = load_img(train_path + "Apple Braeburn/0_100.jpg")
+plt.imshow(img)
+plt.axis("off")
+plt.show()
+x = img_to_array(img)
+print(x.shape)
+
+className = glob(train_path + '/*' )
+numberOfClass = len(className)
+print("NumberOfClass: ",numberOfClass)
+# CNN Model
+model = Sequential()
+model.add(Conv2D(32,(3,3),input_shape = x.shape))
+model.add(Activation("relu"))
+model.add(MaxPooling2D())
+
+model.add(Conv2D(32,(3,3)))
+model.add(Activation("relu"))
+model.add(MaxPooling2D())
+
+model.add(Conv2D(64,(3,3)))
+model.add(Activation("relu"))
+model.add(MaxPooling2D())
+
+model.add(Flatten())
+model.add(Dense(1024))
+model.add(Activation("relu"))
+model.add(Dropout(0.5))
+model.add(Dense(numberOfClass)) # output
+model.add(Activation("softmax"))
+
+model.compile(loss = "categorical_crossentropy",
+              optimizer = "rmsprop",
+              metrics = ["accuracy"])
+batch_size = 32
+
+# Data Generation - Train - Test
+train_datagen = ImageDataGenerator(rescale= 1./255,
+                   shear_range = 0.3,
+                   horizontal_flip=True,
+                   zoom_range = 0.3)
+
+test_datagen = ImageDataGenerator(rescale= 1./255)
+
+train_generator = train_datagen.flow_from_directory(
+        train_path, 
+        target_size=x.shape[:2],
+        batch_size = batch_size,
+        color_mode= "rgb",
+        class_mode= "categorical")
+
+test_generator = test_datagen.flow_from_directory(
+        test_path, 
+        target_size=x.shape[:2],
+        batch_size = batch_size,
+        color_mode= "rgb",
+        class_mode= "categorical")
+
+hist = model.fit_generator(
+        generator = train_generator,
+        steps_per_epoch = 1600 // batch_size,
+        epochs=100,
+        validation_data = test_generator,
+        validation_steps = 800 // batch_size)
+
+# model save
+model.save("fruit.h5")
+
+# model evaluation
+print(hist.history.keys())
+plt.plot(hist.history["loss"], label = "Train Loss")
+plt.plot(hist.history["val_loss"], label = "Validation Loss")
+plt.legend()
+plt.show()
+plt.figure()
+plt.plot(hist.history["accuracy"], label = "Train acc")
+plt.plot(hist.history["val_accuracy"], label = "Validation acc")
+plt.legend()
+plt.show()
+
+# example of converting an image with the Keras API
+from keras.preprocessing.image import load_img
+from keras.preprocessing.image import img_to_array
+from keras.preprocessing.image import array_to_img
+from keras.models import load_model
+
+
+model = load_model("fruit.h5")
+
+# load the image
+img = load_img('10_100.jpg')# , grayscale=False, target_size = (100,100)) if we want, add different parameters
+print("Orignal image type:" ,type(img))
+img.show()
+# convert to numpy array
+img_array = img_to_array(img)
+print("original is converted to " + str(type(img_array))) 
+print("type:",img_array.dtype)
+print("shape:",img_array.shape)
+
+# convert back to image
+img_pil = array_to_img(img_array)
+print("converting NumPy array to :",type(img_pil))
+
+
+img_array = np.reshape(img_array,[1,100,100,3])
+
+cl = model.predict(img_array)
+classes = np.argmax(model.predict(img_array), axis = -1)
+
+print(cl)
+print(classes)
